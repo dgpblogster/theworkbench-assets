@@ -1,0 +1,174 @@
+<!-- Cover image hosted in the public theworkbench-assets repo. -->
+<div style="text-align:center;">
+<img alt="Five tools, fifty-one actions: the Copilot Studio MCP server advertises nine undocumented tools before sign-in and fourteen after, with list and delete sharing one tool name" src="https://raw.githubusercontent.com/dgpblogster/theworkbench-assets/main/covers/cover-30-cs-mcp-actions.png" style="max-width:100%;" />
+</div>
+
+<p>I pointed an MCP client at Microsoft's new Copilot Studio MCP server and asked it what tools it had. It answered with nine, and not one of the nine appears in the documentation.</p>
+
+<p>That is not a bug, and by the end of this you will see why it is close to unavoidable. It is also the first thing that happens to anybody who wires this up, and worth knowing before you conclude you have configured something wrong.</p>
+
+<p><b>What this is, and what it is not</b></p>
+
+<p>Two different things in Copilot Studio wear the letters MCP, and mixing them up will waste your afternoon. Adding an MCP server <b>to</b> an agent gives your agent somebody else's tools, which is what I wrote about on November 10, 2026 in <a href="https://www.theworkbench.blog/2026/11/copilot-studio-scoped-for-agent-open-to.html">Scoped for the Agent, Open to the URL</a>.</p>
+
+<p>This is the other direction. Copilot Studio <b>is</b> the MCP server, and your client holds the tools: a CLI, an editor, an agentic interface. You stay where you work and manage agents, workflows, consumption and diagnostics from there. The documentation calls out the distinction explicitly, which tells you how often people get it backwards.</p>
+
+<p>The server ships as an npm package. Your client launches it with <code>npx</code> and talks to it over standard input and output:</p>
+
+<pre><code class="language-text">npx -y @microsoft/copilot-studio-mcp@latest</code></pre>
+
+<p>Nothing is cloned and no remote URL is configured. The package is the server, it runs locally, and it brokers your connection to the hosted service. Note what <code>-y</code> covers: npm's package-fetch prompt, and nothing else. Not client trust, not authentication consent, and not approval for anything the tools go on to do.</p>
+
+<p><b>The catalog has two halves</b></p>
+
+<p>The published tool table lists five tools: <code>discover_resources</code>, <code>get_consumption</code>, <code>manage_agents</code>, <code>manage_workflows</code> and <code>get_copilot_studio_skills</code>.</p>
+
+<p>Connect a client and, before you sign in, you get these instead:</p>
+
+<pre><code class="language-text">copilot_studio_status                 copilot_studio_connect
+copilot_studio_list_environments      copilot_studio_select_environment
+copilot_studio_disconnect             copilot_studio_clear_read_cache
+copilot_studio_prepare_connection     copilot_studio_setup_connection
+copilot_studio_connection_setup_status</code></pre>
+
+<p>Nine local tools for signing in, choosing an environment and setting up connector connections. The server introduces itself as <code>copilot-studio-mcp-bridge</code>, version 1.0.2, and says of itself: <i>"It contains no authoring skills."</i> The five documented tools live in the service, not the bridge, and they arrive only after you pick an environment. At that point the catalog becomes fourteen, and the selection response says so in a field named <code>onlineTools: 5</code>.</p>
+
+<p>The documentation covers the symptom. Its troubleshooting table has a row reading "Only connection tools appear," fixed by completing sign-in and refreshing discovery. What it never does is name the nine, which is why the catalog reads like a failure the first time you see it. The server is more forthcoming, telling your client in as many words that the bootstrap catalog is not a restricted version of the real one.</p>
+
+<p><b>Five tools, fifty-one actions</b></p>
+
+<p>Here is the part worth your attention.</p>
+
+<p>Four of those five tools take an <code>action</code> parameter. Between them, those four carry <b>51 actions</b>:</p>
+
+<table style="border-collapse:collapse;width:100%;">
+<tr><th style="border:1px solid #475569;padding:6px;text-align:left;">Tool</th><th style="border:1px solid #475569;padding:6px;text-align:left;">Actions</th><th style="border:1px solid #475569;padding:6px;text-align:left;">Including</th></tr>
+<tr><td style="border:1px solid #475569;padding:6px;"><code>manage_agents</code></td><td style="border:1px solid #475569;padding:6px;">17</td><td style="border:1px solid #475569;padding:6px;"><code>list</code>, <code>search</code>, <code>get_definition</code>, <code>create</code>, <code>update</code>, <code>publish</code>, <b><code>delete</code></b></td></tr>
+<tr><td style="border:1px solid #475569;padding:6px;"><code>manage_workflows</code></td><td style="border:1px solid #475569;padding:6px;">15</td><td style="border:1px solid #475569;padding:6px;"><code>list</code>, <code>get_run</code>, <code>inspect_run</code>, <code>create</code>, <code>publish</code>, <code>set_enabled</code>, <b><code>delete</code></b></td></tr>
+<tr><td style="border:1px solid #475569;padding:6px;"><code>discover_resources</code></td><td style="border:1px solid #475569;padding:6px;">12</td><td style="border:1px solid #475569;padding:6px;"><code>list_connections</code>, <code>search_operations</code>, <code>describe_actions</code></td></tr>
+<tr><td style="border:1px solid #475569;padding:6px;"><code>get_consumption</code></td><td style="border:1px solid #475569;padding:6px;">7</td><td style="border:1px solid #475569;padding:6px;"><code>environment_capacity</code>, <code>agent_usage</code>, <code>workflow_usage</code></td></tr>
+</table>
+
+<p>Read the first two rows again. <code>manage_agents</code> is a single tool that both lists your agents and permanently deletes one. The difference between those is a string in a parameter.</p>
+
+<p>That collides with how MCP clients ask permission. Most approve by tool name, and many remember the answer. Approve <code>manage_agents</code> once so the assistant can list your agents and you have approved the call that deletes one, because from the client's side both are the same tool with different arguments. The configuration Microsoft documents for GitHub Copilot CLI makes it concrete:</p>
+
+<pre><code class="language-json">{
+  "mcpServers": {
+    "copilot-studio-mcp": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@microsoft/copilot-studio-mcp@latest"],
+      "tools": ["*"]
+    }
+  }
+}</code></pre>
+
+<p>The <code>tools</code> setting makes the advertised tools available, and the documentation is careful to say it does not approve every action they can perform. True, and the real control is your client's approval prompt. The point is that the prompt is shaped like the tool list, and the tool list is five names covering fifty-one operations.</p>
+
+<p>Nor is this a design anybody should be embarrassed about. Five stable names across a whole lifecycle is the right call for a model choosing which tool to reach for, and fifty-one tools would flood the context of every client that connects. The coarse approval surface is the consequence of a reasonable decision rather than a corner anybody cut.</p>
+
+<p><b>The information you need is there</b></p>
+
+<p>Having made that point, the balance owed to it: the server knows exactly which actions are dangerous, and it will tell you.</p>
+
+<p><code>discover_resources</code> has an action called <code>describe_actions</code> that returns, per action, a description plus the full input and output schemas. Ask it about deletion and you get this back word for word:</p>
+
+<blockquote style="border-left:3px solid #1AA0E6;margin:0 0 0 1em;padding-left:1em;"><p><i>Permanently delete the saved agent identified by agentId. This is destructive and is not an unpublish operation. This operates only in the environment in the MCP URL. Obtain user approval for consequential effects. Never automatically retry an uncertain write.</i></p></blockquote>
+
+<p>That is better than most tool documentation anywhere: it names the destructiveness, heads off the confusion with unpublishing, scopes the blast radius, and tells the client not to retry on an uncertain result. The catch is the call shape:</p>
+
+<pre><code class="language-json">{
+  "action": "describe_actions",
+  "parameters": { "tool": "manage_agents", "actions": ["delete", "publish"] }
+}</code></pre>
+
+<p>The article says to "use <code>discover_resources</code> with <code>action=describe_actions</code>" and stops there. Follow that literally and the call is rejected, because <code>parameters.tool</code> and <code>parameters.actions</code> are both required. So the safety contract exists, it is good, and it sits one undocumented argument shape away from the tool list.</p>
+
+<p>You do not have to guess for long, though. Every malformed call I made came back with the schema needed to repair it:</p>
+
+<pre><code class="language-json">{
+  "status": "failed",
+  "error": {
+    "code": "invalidArguments",
+    "message": "Correct the complete tool arguments using data.argumentRepair.inputSchema.",
+    "stage": "validation"
+  },
+  "data": { "argumentRepair": { "tool": "get_consumption", "inputSchema": { ... } } }
+}</code></pre>
+
+<p>A server that hands back the corrected schema instead of a stack trace is doing something genuinely thoughtful for a model-driven caller. Every action list in this post came out of getting a call wrong on purpose and reading the reply.</p>
+
+<p><b>What else it ships to your client</b></p>
+
+<p>Two things arrive that are not tools.</p>
+
+<p>The <code>initialize</code> response carries <b>6,662 characters of instructions</b> for your client: approval policy, retry policy, caching rules, what to do when a write's outcome is uncertain, and an anti-injection line telling the host to treat returned artifact text as data rather than as new instructions. Selecting an environment returns a <i>second</i> block, <code>serverInstructions</code>, from the connected service.</p>
+
+<p>Then <code>get_copilot_studio_skills</code> with no arguments returns <b>28 resources</b>: five <code>SKILL.md</code> files with YAML front matter, plus schemas, examples, a connector operations reference and an expression reference. The bridge is explicit that this guidance outranks whatever your client thinks it knows: <i>"All authoring instructions, terminology, and skill content must come from the connected Copilot Studio service."</i> The skills enum holds five names, and one of them, <code>workflow-design</code>, is missing from the documentation's list of four.</p>
+
+<p>NOTE: <code>copilot_studio_status</code> reports <code>credentialsPersisted: false</code>, and it means it. There is no token cache on disk. The sign-in lives inside the server process, so every new client session opens a fresh browser prompt, and killing the process signs you out. I learned that the expensive way, by closing a session and having to sign in again to finish the capture.</p>
+
+<p><b>Two more things from the wire</b></p>
+
+<p>The first line of the bridge's instructions reads: <i>"This bridge is fixed to the prod service deployment. Service-ring selection is unavailable; environment selection does not change the deployment."</i> Picking a Developer environment scopes which artifacts you touch. It does not put you on a non-production service.</p>
+
+<p>And <code>copilot_studio_setup_connection</code>, one of the nine you get before signing in, creates or repairs real Power Platform connections and Dataverse references, in its own words <i>"including in Prod."</i> It is gated behind a prepared plan plus an explicit <code>confirm: true</code>, a careful two-phase design and exactly right. It is also reachable the moment you paste in the documented configuration.</p>
+
+<p><b>The demo concept</b></p>
+
+<p>Connect a client, and before you sign in, ask it to list the tools. Then sign in, select a Developer environment, refresh, and list them again. Nine, then fourteen.</p>
+
+<p>That is the demonstration, because the surprise is the whole lesson: the catalog you evaluate during setup is not the catalog you will be living with, and the thing that changes it is an environment selection rather than an installation step.</p>
+
+<p><b>Steps to recreate</b></p>
+
+<p>For Visual Studio Code, quoted from the documentation:</p>
+
+<p>1) Open the <b>Extensions</b> view and search for <code>@mcp copilot-studio</code>.</p>
+
+<p>2) Select the Microsoft Copilot Studio MCP listing and review its publisher, package and installation requirements.</p>
+
+<p>3) Select <b>Install</b>, or <b>Install in Workspace</b> for workspace-scoped configuration.</p>
+
+<p>4) Review the configuration and server trust prompt before you start the server.</p>
+
+<p>5) In a chat mode that supports tools, ask: "Connect to Copilot Studio MCP and show my available environments so I can choose one. Don't create, publish, run, or repair anything."</p>
+
+<p>6) Complete browser sign-in, choose the environment, and refresh the tool list when prompted.</p>
+
+<p>Step 6 does the work. Until that refresh happens you are still looking at the nine, and the server tells clients as much, instructing them to report capabilities as not yet loaded rather than inferring a limit.</p>
+
+<p>For GitHub Copilot CLI, the one-liner is:</p>
+
+<pre><code class="language-powershell">copilot mcp add copilot-studio-mcp -- npx -y @microsoft/copilot-studio-mcp@latest</code></pre>
+
+<p>That registers the local server in your user configuration. It grants no service permissions, creates no connector connection, and authorizes no deployment.</p>
+
+<p>I did neither. I drove the server directly from a small Python MCP client over stdio, which is why this post quotes exact counts and verbatim schemas rather than describing what a chat window said about them. That client is the companion repo.</p>
+
+<p><b>The companion repo</b></p>
+
+<p><a href="https://github.com/dgpblogster/copilot-studio-mcp-probe">copilot-studio-mcp-probe</a> is the client I used, cleaned up and published, plus <a href="https://github.com/dgpblogster/copilot-studio-mcp-probe/blob/main/CATALOG.md">CATALOG.md</a>: every tool, every action enum, the places the wire differs from the documentation, and the verbatim side-effect contracts, all dated.</p>
+
+<p>Start here, because it needs no account at all:</p>
+
+<pre><code class="language-bash">python probe.py --no-sign-in</code></pre>
+
+<p>That reaches npm and nothing else, signs in to nothing, and reproduces the nine-tool bootstrap catalog in about ten seconds. Run it bare for the full capture: browser sign-in, environment list, your pick, then the fourteen-tool catalog and the contracts. It derives the write actions from their own names and <b>describes them without ever calling them</b>, and it never touches the two connection-setup tools. The capture holds no credentials, though it does record your environment type and the shape of the responses, so read it before you paste it anywhere.</p>
+
+<p><b>Final Notes</b></p>
+
+<p>None of this is hidden. The destructive actions are declared, described accurately, and gated by the client's approval, and the server ships your client a rulebook telling it to preserve those approvals. Every fact in this post came out of the server itself in about forty minutes.</p>
+
+<p>But declared is not the same as visible. What you see at the decision point is a tool name, and <code>manage_agents</code> names a category rather than a consequence. Everything that makes the consequence clear sits one call deeper than the place you are asked to say yes.</p>
+
+<p>So before you grant this one, run <code>describe_actions</code> against the write actions and read what comes back. It takes a minute, and it is the difference between approving a tool and knowing what you approved.</p>
+
+<p>What I learned from this exercise: when a tool's name is a noun and its danger is a parameter, the permission prompt is asking a question it cannot answer.</p>
+
+<p>Until next post!</p>
+
+<p>MG.-<br/>
+Mariano Gomez Bent<br/>
+Former Microsoft BizApps MVP</p>
