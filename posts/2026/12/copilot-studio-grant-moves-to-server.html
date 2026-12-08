@@ -1,0 +1,113 @@
+<!--Cover image hosted in the public theworkbench-assets repo.-->
+<div style="text-align: center;">
+<img alt="The grant moves to the server: eight CRONUS tools rebuilt on Data API builder, where tools/list is not filtered by role but tools/call returns PermissionDenied" src="https://raw.githubusercontent.com/dgpblogster/theworkbench-assets/main/covers/cover-31-grant-server-side.png" style="max-width: 100%;" />
+</div>
+
+<p>Three weeks ago, in <a href="https://www.theworkbench.blog/2026/11/copilot-studio-scoped-for-agent-open-to.html">Scoped for the Agent, Open to the URL</a>, I wrote that my eight-tool MCP server had a problem: the agents' tool grants were real and enforced entirely by Copilot Studio, while the server underneath checked nothing. I ended that post by saying that rebuilding the eight tools on Data API builder, where the grant would sit on the server, was the subject of another post.</p>
+
+<p>This is that post. The rebuild works, the refusal is real, and two things about it are not what the documentation says.</p>
+
+<p><b>What I built</b></p>
+
+<p>The original is in <a href="https://github.com/dgpblogster/cronus-order-management-agents">cronus-order-management-agents</a>: eight domain-specific tools in TypeScript over six tables of CRONUS demo data, with three Copilot Studio agents holding disjoint grants. The rebuild is in <a href="https://github.com/dgpblogster/cronus-dab-rebuild">cronus-dab-rebuild</a>.</p>
+
+<p>Each handler became a stored procedure with the same name, parameters and computed output, so the agents' prompts do not change. Each procedure is then registered as a named MCP tool, with the role allowed to run it declared beside it:</p>
+
+<pre><code class="language-json">"GetCreditProfile": {
+  "source": { "object": "dbo.get_credit_profile", "type": "stored-procedure" },
+  "permissions": [ { "role": "finance", "actions": [ { "action": "execute" } ] } ],
+  "mcp": { "custom-tool": true }
+}</code></pre>
+
+<p>Two lines carry the previous post's argument. <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/how-to-configure-custom-tools"><code>custom-tool</code></a> keeps the tool named instead of dissolving into a generic <code>read_records</code> call. The <code>permissions</code> block is the part Copilot Studio used to own, and it now lives in a file the orchestrator never sees.</p>
+
+<p><b>The refusal is real</b></p>
+
+<p>Asking for a tool the role was not granted returns this, verbatim:</p>
+
+<pre><code class="language-json">{
+  "toolName": "get_credit_profile",
+  "status": "error",
+  "error": {
+    "type": "PermissionDenied",
+    "message": "Permission denied for execute on entity 'GetCreditProfile'. You do not have permission to perform Execute operation for this entity."
+  }
+}</code></pre>
+
+<p>That is the sales role being refused a Finance tool, and it is what the rebuild was for. The hand-written server could not produce that response, because it had nothing to produce it from.</p>
+
+<p>The other half of the claim also holds. <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/overview#support-for-rbac">The RBAC section</a> says per-field rules apply automatically to every MCP tool, so I excluded <code>UnitCost</code> from the <code>Products</code> entity for sales, left it for finance, and then read the table with the generic tool rather than a named one:</p>
+
+<table style="border-collapse: collapse; width: 100%;">
+<tr><th style="border: 1px solid #475569; padding: 6px; text-align: left;">Role</th><th style="border: 1px solid #475569; padding: 6px; text-align: left;">read_records on Products</th><th style="border: 1px solid #475569; padding: 6px; text-align: left;">UnitCost</th></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;"><code>sales</code></td><td style="border: 1px solid #475569; padding: 6px;">6 columns</td><td style="border: 1px solid #475569; padding: 6px;">absent</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;"><code>finance</code></td><td style="border: 1px solid #475569; padding: 6px;">7 columns</td><td style="border: 1px solid #475569; padding: 6px;">present</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;"><code>inventory</code></td><td style="border: 1px solid #475569; padding: 6px;">call denied</td><td style="border: 1px solid #475569; padding: 6px;">-</td></tr>
+</table>
+
+<p>Same tool, same entity, three answers. The margin column is withheld by the server, not by the caller's good manners.</p>
+
+<p><b>Every role sees every tool</b></p>
+
+<p>Here is the first thing that is not as documented. <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/how-to-configure-custom-tools">The custom-tools article</a> says that when a role lacks permission, the tool "doesn't appear in <code>tools/list</code>" and a direct call returns a permission error. The second half is true. The first is not.</p>
+
+<p>Every role I tested gets <b>15 tools</b>: all eight named tools, including the ones belonging to the other two roles, plus all seven <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/data-manipulation-language-tools">generic DML tools</a>. Anonymous gets 15 as well, and cannot call any of them.</p>
+
+<p>Enforcement is intact, because the call is where it happens. What leaks is the shape of your business: an agent scoped to inventory can read the names <code>get_credit_profile</code> and <code>calculate_credit_exposure</code> and know those capabilities exist. Treat tool names as readable by anyone who can reach the endpoint, and do not encode anything in them you would not publish.</p>
+
+<p>NOTE: a related line in <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/how-to-configure-custom-tools#verify-the-tool-appears-in-the-tool-list">the same article</a> says <code>inputSchema</code> "currently returns empty <code>properties</code>". In 2.1.7 it does not. My custom tools advertise their parameters correctly, 1 for <code>search_customer</code>, 2 for <code>get_customer_pricing</code>, 3 for <code>check_availability</code>. That one has been fixed ahead of the page.</p>
+
+<p><b>The validator disagrees with the engine</b></p>
+
+<p>The second surprise cost me twenty minutes. Putting an <code>mcp</code> block on a table entity fails <code>dab validate</code>, with an error naming a property I had not set:</p>
+
+<pre><code class="language-text">&gt; Total schema validation errors: 1
+custom-tool can only be enabled for entities with source type 'stored-procedure'.</code></pre>
+
+<p>The cause is in <a href="https://github.com/Azure/data-api-builder/releases/download/v2.1.7/dab.draft.schema.json">the published 2.1.7 schema</a>. Its conditional requires only that <code>mcp</code> be present, then constrains <code>custom-tool</code> to <code>true</code> without requiring the property, and an absent property satisfies that constraint. So every entity carrying an <code>mcp</code> block matches, and anything that is not a stored procedure fails.</p>
+
+<p>Which means <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/overview#entity-settings">the documented way to keep an entity away from agents</a>, an <code>mcp</code> block turning <code>dml-tools</code> off, is a form you cannot write on a table. Nor is the schema's own boolean shorthand, <code>"mcp": false</code>. Adding a redundant <code>"custom-tool": false</code> makes it validate and changes nothing else.</p>
+
+<p>Worth knowing: <code>dab start</code> runs the rejected configuration perfectly. I drove a full session against it and got the same 15 tools and the same per-field results. It is a validator defect rather than a broken feature, and it bites where <code>dab validate</code> belongs, in a pipeline gate.</p>
+
+<p><b>What this does not fix</b></p>
+
+<p>The local transport, <code>dab start --mcp-stdio role:sales</code>, authenticates with the <a href="https://learn.microsoft.com/azure/data-api-builder/concept/security/authenticate-simulator">Simulator provider</a>. The role is asserted by the client and not proved. My probe says which role it wants and the server believes it.</p>
+
+<p>That is the right tool for measuring whether the rules are applied, which is what I measured. It is not evidence that nobody can pick their own role. In production the role arrives as a validated claim and the Simulator is not configured at all. Moving the grant to the server makes the check enforceable. Making the role trustworthy is a separate authentication problem underneath it.</p>
+
+<p><b>Why it matters</b></p>
+
+<p><b>For makers</b>, the rebuild is smaller than it looks. Eight tools became eight stored procedures and one configuration file, and the agents did not change, because the tool names and parameters did not change. If your tools are already queries wearing a function signature, this is mostly a move rather than a redesign.</p>
+
+<p><b>For professional developers</b>, what moved is where the check sits. Before, three agents held three different tool lists and the server answered anyone. After, the server refuses a call the configuration does not permit, whoever makes it. The Copilot Studio grant is still worth configuring, and it is now a convenience on top of a control rather than the control itself.</p>
+
+<p><b>Steps to recreate</b></p>
+
+<p>1) Create the demo database from <code>sql/cronus-demo.sql</code> in the first repo, then run <code>sql/01-tools-as-procs.sql</code> from the second against it.</p>
+
+<p>2) Install the engine: <code>dotnet tool install -g Microsoft.DataApiBuilder</code>. It is <a href="https://learn.microsoft.com/azure/data-api-builder/mcp/overview#mcp-server-for-sql">self hosted and runs locally</a>, so no Azure resource is involved.</p>
+
+<p>3) Set <code>CRONUS_CONNECTION_STRING</code>, then run <code>dab validate -c dab-config.json</code>.</p>
+
+<p>4) Drive it: <code>python probe/probe_dab.py sales --call --fields</code>, then the same for finance and inventory.</p>
+
+<p>Step 4 produced every number above. The probe starts its own server, speaks MCP as one JSON object per line with no SDK in between, and attempts one tool belonging to another role so the refusal is on the record.</p>
+
+<p><b>The demo concept</b></p>
+
+<p>Run the probe as sales and as finance, side by side: both see 15 tools, one reads a credit profile and the other is refused, and the margin column appears in one column list and not the other. The refusals are the part worth showing, because they come from a configuration file rather than from an agent that was configured not to ask.</p>
+
+<p><b>Final Notes</b></p>
+
+<p>The question I left the last post on was: who enforces this when the caller is not your agent? For the rebuilt server the answer is the server, and I have the refusal to show for it.</p>
+
+<p>What changed in my own thinking is narrower than I expected. I assumed moving the grant server-side would also make the catalog private, and it does not. Discovery and permission turn out to be separate switches, and only one of them moved.</p>
+
+<p>What I learned from this exercise: the rebuild was eight stored procedures and a configuration file, and the two things that cost me real time were both places where the documentation and the shipped product disagreed.</p>
+
+<p>Until next post!</p>
+
+<p>MG.-<br />
+Mariano Gomez Bent<br />
+Former Microsoft BizApps MVP</p>
