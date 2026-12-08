@@ -1,0 +1,97 @@
+<!--Cover image hosted in the public theworkbench-assets repo. You can re-upload it through the Blogger editor on publish if you would rather Google hosted the image.-->
+<div style="text-align: center;">
+<img alt="The switch that breaks environment copy: one Entra label, Deactivated, covers three different causes, and only accountEnabled is yours to fix" src="https://raw.githubusercontent.com/dgpblogster/theworkbench-assets/main/covers/cover-32-blueprint-switch.png" style="max-width: 100%;" />
+</div>
+
+<p>There is a switch in Microsoft Entra that will stop you from copying a Copilot Studio environment. It stops restores as well. It also stops brand new agents from getting an identity at all. You did not create the thing that switch belongs to, you have probably never opened it, and the error it produces names an application most admins have never heard of.</p>
+
+<p>Microsoft added a section about it to <a href="https://learn.microsoft.com/microsoft-copilot-studio/admin-use-entra-agent-identities">the page on agent identities</a>, which now carries a date of November 17. The section is short and correct. It is also only a third of the answer.</p>
+
+<p><b>What the blueprint actually is</b></p>
+
+<p>Since May 2026, Copilot Studio gives every new agent its own identity in Microsoft Entra, the same directory that holds your staff accounts. Think of it as a badge for the agent, so you can see what it is and what it is allowed to reach.</p>
+
+<p>The first time it creates one of those identities, it also adds a single parent record to your directory. That record is called the <b>Microsoft Copilot Studio agent identity blueprint</b>, and <a href="https://learn.microsoft.com/microsoft-copilot-studio/admin-use-entra-agent-identities#understanding-blueprint-principals">every agent identity is created underneath it</a>. Its application ID is <code>25664c89-cea5-4ab6-b924-a54fd8a19ae0</code>, and it is the same ID in every tenant.</p>
+
+<p>Nobody on your team made it. It simply appears. That is the part that gets people into trouble, because an app in your directory that nobody remembers creating looks exactly like an app that ought to be turned off.</p>
+
+<p><b>The new warning</b></p>
+
+<p>The added section is called <a href="https://learn.microsoft.com/microsoft-copilot-studio/admin-use-entra-agent-identities#keep-the-blueprint-application-turned-on">Keep the blueprint application turned on</a>. It says you must leave that parent switched on for the whole time an environment copy or restore is running, and any time Copilot Studio is handing out new agent identities. Turn it off and those jobs fail:</p>
+
+<pre><code class="language-text">AADSTS7000112: Application is disabled</code></pre>
+
+<p>That code is not specific to Copilot Studio. It is the generic Entra response when an app has been switched off in the directory being asked, and <a href="https://learn.microsoft.com/troubleshoot/entra/entra-id/app-integration/error-code-aadsts7000112-application-is-disabled#cause">its own troubleshooting page</a> says so. The same page notes that Microsoft "doesn't expect or recommend" admins to switch off first-party applications like this one. The recovery path was written down anyway.</p>
+
+<p><b>One label, three causes</b></p>
+
+<p>Here is the part the Copilot Studio page leaves out, and it is the reason I built something for this.</p>
+
+<p>Entra shows a single label, <b>Activation status: Deactivated</b>, when any one of three different things is true. <a href="https://learn.microsoft.com/entra/identity/enterprise-apps/application-properties#activation-status">The enterprise application properties reference</a> lists them:</p>
+
+<table style="border-collapse: collapse; width: 100%;">
+<tr><th style="border: 1px solid #475569; padding: 6px; text-align: left;">What is true</th><th style="border: 1px solid #475569; padding: 6px; text-align: left;">Who can undo it</th></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">Sign-in was switched off in your directory</td><td style="border: 1px solid #475569; padding: 6px;">You</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">The app registration was deactivated</td><td style="border: 1px solid #475569; padding: 6px;">An admin where the app was built</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">Microsoft switched the app off</td><td style="border: 1px solid #475569; padding: 6px;">Nobody in your tenant</td></tr>
+</table>
+
+<p>Only the first row is yours. The same page states that turning sign-in back on <a href="https://learn.microsoft.com/entra/identity/enterprise-apps/application-properties#activation-status">"doesn't override app registration deactivation or Microsoft disablement"</a>. So the four steps in the Copilot Studio article fix one case out of three, and give you nowhere to go if yours is one of the other two.</p>
+
+<p>It gets narrower. The blueprint is a Microsoft application, which means its registration lives in Microsoft's directory and not in yours. You cannot read the second row from your own tenant at all. Two of the three are not yours to fix, and one of those two you cannot even look at!</p>
+
+<p><b>A check you can run before the copy</b></p>
+
+<p>What you can read is the first row and the third. Both are properties on the copy of the app that sits in your directory, so one request answers the question:</p>
+
+<pre><code class="language-text">GET https://graph.microsoft.com/v1.0/servicePrincipals(appId='25664c89-cea5-4ab6-b924-a54fd8a19ae0')
+    ?$select=id,appId,displayName,accountEnabled,disabledByMicrosoftStatus</code></pre>
+
+<p>Addressing it by application ID in brackets means you get one record back or a 404, with no searching and no paging. <code>accountEnabled</code> is the property behind the <a href="https://learn.microsoft.com/entra/identity/enterprise-apps/application-properties#enabled-for-users-to-sign-in">Enabled for users to sign-in?</a> toggle in the portal, so reading it is the same as looking at that switch. <code>disabledByMicrosoftStatus</code> is empty unless Microsoft has acted, and it is the row you want to know about early, because no amount of clicking will clear it.</p>
+
+<p>I wrapped that call in a script, <a href="https://github.com/dgpblogster/cs-blueprint-preflight">cs-blueprint-preflight</a>. It reads only, changes nothing, and turns the answer into an exit code so it can sit in front of an environment copy in a pipeline:</p>
+
+<pre><code class="language-text">Blueprint application : 25664c89-cea5-4ab6-b924-a54fd8a19ae0
+State                 : SIGNIN_DISABLED
+Copy / restore        : WILL FAIL with AADSTS7000112.
+Conditions detected   :
+  - Tenant sign-in disablement: accountEnabled = false
+Recovery              : Entra admin center &gt; Entra ID &gt; Enterprise apps &gt; All applications &gt;
+                        Microsoft Copilot Studio agent identity blueprint &gt; Properties.
+                        Set 'Enabled for users to sign-in?' to Yes, Save, then retry.</code></pre>
+
+<p>Four answers, four exit codes. <code>0</code> is safe to proceed. <code>2</code> is the switch, which you can fix. <code>3</code> is Microsoft, which you cannot. <code>4</code> means there is no blueprint here yet, which is normal in a tenant where nobody has built an agent since May. That last one matters more than it sounds: a check that cannot tell "switched off" from "never created" will stop a pipeline that had nothing wrong with it.</p>
+
+<p>NOTE: I have not run this against a tenant where the blueprint is switched off, and I would not suggest you create one to try. Turning that app off breaks environment copy for everybody in the tenant. The four results above come from a small stand-in for the Graph call that ships in the repo, so the logic is exercised without anyone's directory being touched. The live read is one documented request, but I have not watched it return a disabled blueprint, and I would rather say that than imply otherwise.</p>
+
+<p><b>Why it matters</b></p>
+
+<p><b>For makers</b>, this is a failure you will meet on a day you are not thinking about identity. You will be copying a production environment into test, which is routine, and it will fail with a code that mentions no Copilot Studio product name at all. Knowing that AADSTS7000112 points at one specific app, with one specific ID, is most of the fix.</p>
+
+<p><b>For admins and professional developers</b>, the useful move is to check before the job rather than read logs after it. An environment copy can run a long time before it gets to the part that needs an identity. A read that takes under a second can tell you it was never going to work. It also belongs in whatever list you keep of apps that must stay enabled, because the thing that breaks this is somebody tidying up a directory in good faith.</p>
+
+<p><b>Steps to recreate</b></p>
+
+<p>1) Confirm your own agents have identities. In Copilot Studio, open an agent, go to <b>Settings</b>, select <b>Advanced</b>, and expand <b>Metadata</b>. The <b>Entra Agent ID</b> value is that agent's identity in the directory.</p>
+
+<p>2) Find the parent. Go to the Microsoft Entra admin center, then <b>Entra ID &gt; Enterprise apps &gt; All applications</b>, and search for <b>Microsoft Copilot Studio agent identity blueprint</b>. Confirm the application ID reads <code>25664c89-cea5-4ab6-b924-a54fd8a19ae0</code> before you believe you have the right one.</p>
+
+<p>3) Check it the fast way instead. Clone the repo, get a Graph token with <code>Application.Read.All</code>, and run <code>./preflight.ps1 -AccessToken $tok</code>. A healthy tenant reports <code>OK</code> and exits <code>0</code>.</p>
+
+<p>4) See the failures without causing one: <code>python tests/run_tests.py</code> runs the script against all four states and checks each exit code. It needs no tenant and no token.</p>
+
+<p><b>The demo concept</b></p>
+
+<p>Put step 3 in front of your environment copy in whatever runs your deployments, and let a non-zero exit stop the job. Then run step 4 beside it, so the person reviewing your pipeline can see what each of the four outcomes looks like without anybody switching off a live application to find out.</p>
+
+<p><b>Final Notes</b></p>
+
+<p>The change to that page is four paragraphs long and it would be easy to scroll past. What makes it worth your attention is not the warning itself, it is that Entra reports three unrelated problems with the same word, and the fix Microsoft documents only works for one of them.</p>
+
+<p>What I learned from this exercise: go and read the three Activation status conditions in Entra before you follow any product's recovery steps. "Off" had three meanings here, and the page I started from covered one of them. The practical version of that is the check in step 3, which runs in about a second and tells you which of the three you are looking at.</p>
+
+<p>Until next post!</p>
+
+<p>MG.-<br />
+Mariano Gomez Bent<br />
+Former Microsoft BizApps MVP</p>
