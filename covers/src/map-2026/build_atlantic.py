@@ -83,7 +83,7 @@ for (num,city,st,when,lo,la),(x,y) in zip(STOPS,PTS):
     d.text((x-t/2,y-8),num,font=f,fill=(4,23,18))
 
 d.text((46,26),"2026",font=font(52,"b"),fill=INK)
-d.text((48,84),"eight stops, three countries, two ocean crossings",font=font(21,"r"),fill=MUTED)
+d.text((48,84),"eight stops, six states, three countries",font=font(21,"r"),fill=MUTED)
 
 ly=H-86
 d.line([(46,ly-14),(W-46,ly-14)],fill=BORDER+(200,),width=1)
@@ -108,7 +108,7 @@ for y in range(H):
 base.paste(lay,(0,0),lay)
 bd=ImageDraw.Draw(base,"RGBA")
 bd.text((46,26),"2026",font=font(52,"b"),fill=INK)
-bd.text((48,84),"eight stops, three countries, two ocean crossings",font=font(21,"r"),fill=MUTED)
+bd.text((48,84),"eight stops, six states, three countries",font=font(21,"r"),fill=MUTED)
 bd.line([(46,ly-14),(W-46,ly-14)],fill=BORDER+(200,),width=1)
 bd.text((46,H-32),"//",font=font(19,"m"),fill=GOLD)
 bd.text((72,H-32),"The Workbench",font=font(19,"m"),fill=MUTED)
