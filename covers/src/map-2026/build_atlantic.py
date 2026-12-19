@@ -6,6 +6,7 @@ W, H = 1200, 630
 BG_TOP, BG_BOT = (4,21,16), (4,21,16)
 LAND, BORDER, VIS = (21,70,52), (38,104,77), (34,136,92)
 INK, MUTED, GOLD, RED = (255,248,236), (159,203,181), (245,200,92), (230,57,70)
+YELLOW, YELLOW_EDGE = (198,158,46), (232,196,96)
 F="C:/Windows/Fonts/"
 def font(s,w="b"):
     return ImageFont.truetype(F+{"b":"segoeuib.ttf","sb":"seguisb.ttf","r":"segoeui.ttf","m":"consola.ttf"}[w],s)
@@ -22,14 +23,14 @@ def px(lon,lat):
     y = TOP  + (MY1-merc_y(lat))/(MY1-MY0)*AH
     return (x,y)
 
-STOPS=[("1","South Padre","TX","January",  -97.1681,26.1118),
-       ("2","Spain",      "",  "April",     -3.7038,40.4168),
-       ("3","Orlando",    "FL","April",    -81.3792,28.5383),
-       ("4","Budapest",   "",  "May",       19.0402,47.4979),
-       ("5","Las Vegas",  "NV","May",     -115.1398,36.1699),
-       ("6","Atlanta",    "GA","Summer",   -84.3880,33.7490),
-       ("7","Provo",      "UT","September",-111.6585,40.2338),
-       ("8","Nashville",  "TN","October",  -86.7816,36.1627)]
+STOPS=[("1","South Padre","TX","January",  -97.1681,26.1118,1),
+       ("2","Atlanta",    "GA","February", -84.3880,33.7490,1),
+       ("3","Spain",      "",  "April",     -3.7038,40.4168,0),
+       ("4","Orlando",    "FL","April",    -81.3792,28.5383,1),
+       ("5","Budapest",   "",  "May",       19.0402,47.4979,0),
+       ("6","Las Vegas",  "NV","May",     -115.1398,36.1699,1),
+       ("7","Provo",      "UT","September",-111.6585,40.2338,1),
+       ("8","Nashville",  "TN","October",  -86.7816,36.1627,1)]
 VIS_STATES={"Texas","Florida","Nevada","Georgia","Utah","Tennessee"}
 VIS_COUNTRIES={"Spain","Hungary"}
 
@@ -53,7 +54,8 @@ for f in json.load(open("map-src/world-110m.json",encoding="utf-8"))["features"]
     for ring in rings_of(f["geometry"]):
         pts=[px(c[0],c[1]) for c in ring if LON0-60<c[0]<LON1+60 and LAT0-40<c[1]<LAT1+40]
         if len(pts)>2:
-            dl.polygon(pts, fill=(VIS if nm in VIS_COUNTRIES else LAND)+(255,), outline=BORDER+(255,))
+            dl.polygon(pts, fill=(YELLOW if nm in VIS_COUNTRIES else LAND)+(255,),
+                       outline=((YELLOW_EDGE if nm in VIS_COUNTRIES else BORDER))+(255,))
 # US states on top, so visited states read
 for f in json.load(open("map-src/us-states.json"))["features"]:
     nm=f["properties"]["name"]
@@ -76,7 +78,7 @@ for i in range(len(PTS)-1):
     seg=arc(PTS[i],PTS[i+1])
     d.line(seg,fill=RED+(70,),width=7,joint="curve")
     d.line(seg,fill=RED+(240,),width=3,joint="curve")
-for (num,city,st,when,lo,la),(x,y) in zip(STOPS,PTS):
+for (num,city,st,when,lo,la,conf),(x,y) in zip(STOPS,PTS):
     d.ellipse([x-14,y-14,x+14,y+14],fill=GOLD+(55,))
     d.ellipse([x-9,y-9,x+9,y+9],fill=GOLD,outline=(255,248,236,240),width=2)
     f=font(14,"b"); t=d.textlength(num,font=f)
@@ -85,13 +87,15 @@ for (num,city,st,when,lo,la),(x,y) in zip(STOPS,PTS):
 d.text((46,26),"2026",font=font(52,"b"),fill=INK)
 d.text((48,84),"eight stops, six states, three countries",font=font(21,"r"),fill=MUTED)
 
+d.text((48,112),"\u25cf",font=font(14,"b"),fill=YELLOW_EDGE)
+d.text((64,110),"Spain and Hungary: family, not conferences",font=font(16,"r"),fill=MUTED)
 ly=H-86
 d.line([(46,ly-14),(W-46,ly-14)],fill=BORDER+(200,),width=1)
 CW=(W-92)/8
-for i,(num,city,st,when,lo,la) in enumerate(STOPS):
+for i,(num,city,st,when,lo,la,conf) in enumerate(STOPS):
     x=46+i*CW
     d.text((x,ly),num,font=font(16,"b"),fill=GOLD)
-    d.text((x+17,ly),f"{city}{', '+st if st else ''}",font=font(15,"sb"),fill=INK)
+    d.text((x+17,ly),f"{city}{', '+st if st else ''}",font=font(15,"sb"),fill=INK if conf else YELLOW_EDGE)
     d.text((x+17,ly+20),when,font=font(13,"m"),fill=MUTED)
 d.text((46,H-32),"//",font=font(19,"m"),fill=GOLD)
 d.text((72,H-32),"The Workbench",font=font(19,"m"),fill=MUTED)
@@ -109,6 +113,8 @@ base.paste(lay,(0,0),lay)
 bd=ImageDraw.Draw(base,"RGBA")
 bd.text((46,26),"2026",font=font(52,"b"),fill=INK)
 bd.text((48,84),"eight stops, six states, three countries",font=font(21,"r"),fill=MUTED)
+bd.text((48,112),"\u25cf",font=font(14,"b"),fill=YELLOW_EDGE)
+bd.text((64,110),"Spain and Hungary: family, not conferences",font=font(16,"r"),fill=MUTED)
 bd.line([(46,ly-14),(W-46,ly-14)],fill=BORDER+(200,),width=1)
 bd.text((46,H-32),"//",font=font(19,"m"),fill=GOLD)
 bd.text((72,H-32),"The Workbench",font=font(19,"m"),fill=MUTED)
@@ -131,10 +137,10 @@ def emit(upto, arc_i=None, arc_t=1.0, pop=1.0):
         if (pop if i==upto else 1.0)>0.75:
             f2=font(14,"b"); t2=dd.textlength(STOPS[i][0],font=f2)
             dd.text((x-t2/2,y-8),STOPS[i][0],font=f2,fill=(4,23,18))
-    for i,(num,city,st,when,lo,la) in enumerate(STOPS):
+    for i,(num,city,st,when,lo,la,conf) in enumerate(STOPS):
         on=i<=upto; x=46+i*CW
         dd.text((x,ly),num,font=font(16,"b"),fill=GOLD if on else (46,84,66))
-        dd.text((x+17,ly),f"{city}{', '+st if st else ''}",font=font(15,"sb"),fill=INK if on else (56,94,76))
+        dd.text((x+17,ly),f"{city}{', '+st if st else ''}",font=font(15,"sb"),fill=(INK if conf else YELLOW_EDGE) if on else (56,94,76))
         dd.text((x+17,ly+20),when,font=font(13,"m"),fill=MUTED if on else (44,76,62))
     frames.append(fr.convert("P",palette=Image.ADAPTIVE,colors=128))
 
