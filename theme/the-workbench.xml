@@ -20,7 +20,7 @@
   Dark-first, Maximum Global Business house palette
   -----------------------------------------------
   <Group description="Colors">
-    <Variable name="keycolor" description="Accent" type="color" default="#1AA0E6" value="#1AA0E6"/>
+    <Variable name="keycolor" description="Accent" type="color" default="#E0A82E" value="#E0A82E"/>
     <Variable name="body.background.color" description="Background" type="color" default="#10233F" value="#10233F"/>
   </Group>
   */
@@ -35,11 +35,11 @@
     --text: #E8EEF6;
     --text-soft: #B9C7DA;
     --muted: #8FA3BC;
-    --accent: #1AA0E6;
-    --accent-soft: #BFE3F7;
+    --accent: #E0A82E;
+    --accent-soft: #F3DCA8;
     --code-bg: #0A1628;
     --code-border: #223D63;
-    --chip-bg: rgba(26, 160, 230, 0.14);
+    --chip-bg: rgba(224, 168, 46, 0.14);
     --shadow: 0 10px 30px rgba(2, 8, 20, 0.45);
     --legacy-body-bg: #FFFFFF;
     --legacy-body-text: #1F2937;
@@ -52,11 +52,11 @@
     --text: #10233F;
     --text-soft: #334155;
     --muted: #64748B;
-    --accent: #0F84C2;
-    --accent-soft: #1AA0E6;
+    --accent: #8A6410;
+    --accent-soft: #B8821A;
     --code-bg: #0C1B33;
     --code-border: #223D63;
-    --chip-bg: rgba(26, 160, 230, 0.12);
+    --chip-bg: rgba(224, 168, 46, 0.12);
     --shadow: 0 8px 24px rgba(16, 35, 63, 0.10);
     --legacy-body-bg: transparent;
     --legacy-body-text: inherit;
@@ -379,7 +379,7 @@
   }
   [data-theme]:not([data-theme="light"]) .post-body.legacy,
   html:not([data-theme]) .post-body.legacy { padding: 24px 28px; }
-  .post-body.legacy a { color: #0F84C2; }
+  .post-body.legacy a { color: #8A6410; }
   .post-body.legacy p code, .post-body.legacy li code, .post-body.legacy div code { background: #EEF2F6; border-color: #D7E7F2; color: #10233F; }
   .post-body.legacy pre { background: #0C1B33; border-color: #223D63; color: #DCE7F5; }
   .post-body.legacy pre code { background: transparent; color: inherit; }
