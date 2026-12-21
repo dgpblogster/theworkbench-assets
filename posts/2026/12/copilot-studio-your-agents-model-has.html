@@ -1,0 +1,99 @@
+<!--Cover image hosted in the public theworkbench-assets repo. You can re-upload it through the Blogger editor on publish if you would rather Google hosted the image.-->
+<div style="text-align: center;">
+<img alt="Copilot Studio publishes model retirement dates: three models on a clock to February 2027, and GPT-5 Chat already switched to GPT-6 Luna" src="https://raw.githubusercontent.com/dgpblogster/theworkbench-assets/main/covers/cover-34-model-retirement.png" style="max-width: 100%;" />
+</div>
+
+<p>On February 15, 2027, four of the models you can pick for a Copilot Studio agent stop being available. A fifth goes two weeks earlier, on February 1. If you built an agent in August and have not thought about the model since, there is a fair chance it is one of those five.</p>
+
+<p>Microsoft published a <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement">new page on preparing agents for model retirement</a>, and filled in the retirement tables on the <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#model-retirement-lifecycle">model availability page</a>. Between them they answer a question most people building agents have never asked: how long does the model under my agent actually last?</p>
+
+<p><b>The answer is six months</b></p>
+
+<p>The policy is two numbers. Models that are generally available stay in Copilot Studio for <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#model-availability-and-retirement-policy">"at least six months"</a> from the date they went generally available. Before one retires, Microsoft <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#model-availability-and-retirement-policy">"aims to provide at least 60 days' notice"</a>. The same two numbers apply to both harnesses, the standard one and the Microsoft Copilot one, per the <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#general-model-lifecycle-guidance">lifecycle guidance table</a>.</p>
+
+<p>Read "aims to" carefully, because it is doing real work in that sentence. A model can retire sooner, <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#general-model-lifecycle-guidance">"when the model provider retires it or for security, compliance, legal, or capacity reasons"</a>. Sixty days is the goal, not the floor.</p>
+
+<p>The six months is counted from the model's general availability date, not from the day you shipped. That is the part worth sitting with. Claude Opus 5 became generally available on August 7, 2026, and it retires on February 15, 2027. Six months and eight days, start to finish. An agent you put in front of users in October was already halfway through its model's life on day one.</p>
+
+<p><b>The dates</b></p>
+
+<table style="border-collapse: collapse; width: 100%;">
+<tr><th style="border: 1px solid #475569; padding: 6px; text-align: left;">Model</th><th style="border: 1px solid #475569; padding: 6px; text-align: left;">Retires</th><th style="border: 1px solid #475569; padding: 6px; text-align: left;">Replacement</th></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">Claude Sonnet 4.6</td><td style="border: 1px solid #475569; padding: 6px;">February 1, 2027</td><td style="border: 1px solid #475569; padding: 6px;">Claude Sonnet 5.5</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">GPT-6 Sol</td><td style="border: 1px solid #475569; padding: 6px;">February 15, 2027</td><td style="border: 1px solid #475569; padding: 6px;">GPT-6.2 Sol</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">Claude Opus 5</td><td style="border: 1px solid #475569; padding: 6px;">February 15, 2027</td><td style="border: 1px solid #475569; padding: 6px;">Claude Opus 5.5</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">Claude Opus 4.8</td><td style="border: 1px solid #475569; padding: 6px;">February 15, 2027</td><td style="border: 1px solid #475569; padding: 6px;">Claude Opus 5.5</td></tr>
+<tr><td style="border: 1px solid #475569; padding: 6px;">Claude Sonnet 5</td><td style="border: 1px solid #475569; padding: 6px;">February 15, 2027</td><td style="border: 1px solid #475569; padding: 6px;">Claude Sonnet 5.5</td></tr>
+</table>
+
+<p>Those come from the <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#anthropic-retirements">Anthropic</a> and <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#openai-retirements">OpenAI</a> retirement tables. Check them yourself before you plan around anything here, because they change.</p>
+
+<p><b>One of these has already happened</b></p>
+
+<p>This is the finding that moved the article from interesting to urgent. GPT-5 Chat retired on November 12, 2026. The note under the OpenAI table does not say that agents using it should move. It says that <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#openai-retirements">"agents that used it now run on GPT-6 Luna"</a>.</p>
+
+<p>Past tense. The switch is done. Somebody's production agent is answering users on a different model than the one it was tested on, and the only way they would know is if they went looking.</p>
+
+<p>Two groups kept the old model. FedRAMP environments keep GPT-5 Chat "until further notice". Australia, India, Singapore and the United Kingdom keep it for a limited time, and only in environments where moving data across regions is turned off. So the same agent definition, deployed in four places, can be running three different models right now.</p>
+
+<p><b>Whether yours switches is in a message, not on a page</b></p>
+
+<p>You may be asking the obvious question: will my agent be switched for me, or will it break? Very simple: nobody can tell you from the public pages. The lifecycle table's own instruction is to <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#model-retirement-lifecycle">"Check your retirement notice to see whether your agent switches automatically"</a>.</p>
+
+<p>The <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#find-your-migration-date">migration-date table</a> says it from the other direction. If the notice says automatic, Copilot Studio switches the agents still on the old model. If it does not say that, you switch them, or they stop. So the answer to "what happens in February" sits in a message sent to your tenant. If you are the person who would be blamed, go find that message.</p>
+
+<p>NOTE: None of this covers preview or experimental models. The six-month commitment <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#model-availability-and-retirement-policy">"doesn't apply to preview or experimental models"</a>, and the availability page is blunt about what that means in practice: those models <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#limitations-of-experimental-and-preview-models">"might be subject to limited capacity, slowdowns, timeouts, or future availability changes"</a>. If you published an agent on one, you are billed for it at normal rates and you have no availability commitment at all.</p>
+
+<p><b>Why this matters, and to whom</b></p>
+
+<p>For makers, picking a model is now a dated decision rather than a setting. Ask how long it has left, not only which one answers best.</p>
+
+<p>For professional developers, there are two jobs and only one is obvious. The obvious one is migrating before February. The other is knowing what you are on today, across every environment, without opening each agent by hand. Most teams do not have that inventory.</p>
+
+<p><b>A check you can run</b></p>
+
+<p>I put the published dates into a small tool so this can run in a build rather than in somebody's memory. It is at <a href="https://github.com/dgpblogster/cs-model-retirement-clock">cs-model-retirement-clock</a>. It is plain Python, it needs no packages, and it never contacts Copilot Studio, so it costs nothing to run and burns no Copilot Credits.</p>
+
+<pre style="background:#0C1B33;color:#E8EEF6;padding:12px;border-radius:8px;overflow-x:auto;"><code>python modelclock.py "Claude Opus 5"
+
+RETIRING  Claude Opus 5
+          Retires 2027-02-15, 59 day(s) from now. Replacement: Claude Opus 5.5.
+          Went GA 2026-08-07.</code></pre>
+
+<p>Point it at a CSV of your agents instead and it reports the whole list. The exit codes are the useful part: <code>0</code> when nothing is inside the warning window, <code>2</code> when something retires inside it, and <code>3</code> when a model name is not recognised. Wire exit <code>2</code> into a pipeline and the build fails before a migration date does.</p>
+
+<p>Exit <code>3</code> is the one I would watch, and it outranks exit <code>2</code> on purpose. A name the tool cannot resolve is usually a name that changed, and it hides every other answer in the same run. The dates are a snapshot with a capture date, and the tool warns you when that snapshot is over thirty days old.</p>
+
+<p><b>Steps to recreate</b></p>
+
+<p>1) Find out what an agent is on. Open the agent in Copilot Studio, select the <b>Build</b> tab, and read the <b>Model</b> list in the components panel. If it says <b>Auto</b>, Copilot Studio picks from a recommended list and you <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#step-1-identify-affected-agents">"don't need to select a replacement"</a> yourself.</p>
+
+<p>2) Look the model up. Open the <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#model-retirement-lifecycle">model retirement lifecycle</a> tables and find it under its provider. You want the retirement date and the named replacement.</p>
+
+<p>3) Run the inventory. Clone <a href="https://github.com/dgpblogster/cs-model-retirement-clock">the repo</a>, put your agents into a two-column CSV, and run <code>python modelclock.py --file agents.csv</code>. Start the file by copying <code>samples/agents.csv</code>, and keep real environment names out of it if you plan to commit it.</p>
+
+<p>4) Test the replacement on a copy. Copy the agent into a non-production environment, point it at test data so an action like cancelling an order cannot touch a customer, and run the same evaluation against both models. The full sequence is on the <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#test-your-agent-with-the-replacement-model">retirement preparation page</a>. It uses agent evaluations, a preview feature billed in Copilot Credits.</p>
+
+<p>5) Switch and publish before the date. Select the tested model in the production agent, save, and publish. The instruction to <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/prepare-agent-for-model-retirement#step-6-switch-and-publish">apply any other changes you tested</a> matters: if you adjusted instructions to make the replacement behave, those have to travel with the model change.</p>
+
+<p><b>The demo concept</b></p>
+
+<p>Build the inventory before you migrate anything. Take step 1 across every agent you own, put the results in one CSV, and run step 3 against it. That single list with dates on it is what you take into a planning conversation.</p>
+
+<p>Then put that run into whatever builds or deploys your agents, with the warning window set to your release cycle rather than the default sixty days. If you ship monthly, ninety days gives you three chances to react, and nobody has to remember to check.</p>
+
+<p><b>Final Notes</b></p>
+
+<p>Two things I did not expect when I started reading.</p>
+
+<p>The first is how short six months is next to how long projects run. A Power Platform project can take six months to go live. Choose the model at design time, run long, and the model can reach its retirement date before the agent reaches its first real user.</p>
+
+<p>The second is <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#automatic-model-selection-auto">Auto</a>, which looks like the lazy choice and may be the responsible one. Copilot Studio picks from a recommended list, so retirement stops being your calendar problem. You give up knowing which model answered, which costs you if you ever have to explain a specific reply. For an internal agent nobody will audit, that trade reads well.</p>
+
+<p>If you take one thing from this, open the <a href="https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability#model-retirement-lifecycle">retirement lifecycle tables</a> and check the agents you already shipped. February 1 and February 15 are both close, and the GPT-5 Chat note shows what the alternative to checking looks like.</p>
+
+<p>Until next post!</p>
+
+<p>MG.-<br />
+Mariano Gomez Bent<br />
+Former Microsoft BizApps MVP</p>
