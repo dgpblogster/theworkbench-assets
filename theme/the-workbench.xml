@@ -4,6 +4,7 @@
 <head>
   <meta charset='utf-8'/>
   <meta content='width=device-width, initial-scale=1' name='viewport'/>
+  <meta content='Mariano Gomez Bent' name='author'/>
   <meta content='jrhzvpNZeb_0wUI8eqlNrCIJiy4H1YrC9EibUydhcKg' name='google-site-verification'/>
   <b:include data='blog' name='all-head-content'/>
   <title><data:blog.pageTitle/></title>
@@ -662,6 +663,7 @@
             <article class='post wrap-narrow'>
               <header class='post-head'>
                 <b:if cond='data:view.isPost'>
+                  <meta expr:content='data:post.date.iso8601' property='article:published_time'/>
                   <div class='card-meta'>
                     <time expr:data-ts='data:post.date.iso8601' expr:datetime='data:post.date.iso8601'><data:post.date/></time>
                     <b:loop values='data:post.labels' var='label'>
